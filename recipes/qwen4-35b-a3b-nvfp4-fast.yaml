@@ -1,0 +1,44 @@
+# Keep the drafter on TRITON_ATTN: FlashInfer breaks it past 2,112 tokens.
+recipe_version: "1"
+name: Qwen4-35B-A3B NVFP4 (fastest single-Spark decode)
+description: RadixArk NVFP4 + DFlash2 (k=5, token-mapped FP8 draft head), online NVFP4/FP8 trunk, Marlin MoE
+model: RadixArk/Qwen4-35B-A3B-NVFP4
+container: eugr/spark-vllm:nightly-20261210
+pull_image: true
+solo_only: true
+mods:
+  - spark-vllm-docker-help/mods/qwen4-spark-decode
+defaults:
+  host: "0.0.0.0"
+  port: 8000
+  gpu_memory_utilization: 0.8
+  max_model_len: "auto"
+  tensor_parallel: 1
+env:
+  VLLM_USE_RUST_FRONTEND: "1"
+  VLLM_MARLIN_USE_ATOMIC_ADD: "1"
+  QWEN4_SPARK_VERIFIER_HEAD: fp8
+command: |
+  vllm serve RadixArk/Qwen4-35B-A3B-NVFP4 \
+    --host {host} \
+    --port {port} \
+    --tensor-parallel-size {tensor_parallel} \
+    --gpu-memory-utilization {gpu_memory_utilization} \
+    --max-model-len {max_model_len} \
+    --max-num-seqs 16 \
+    --max-num-batched-tokens 16384 \
+    --block-size 1344 \
+    --load-format instanttensor \
+    --kv-cache-dtype fp8 \
+    --mamba-ssm-cache-dtype bfloat16 \
+    --moe-backend marlin \
+    --trust-remote-code \
+    --tokenizer-mode qwen4 \
+    --reasoning-parser qwen4 \
+    --tool-call-parser qwen4 \
+    --enable-auto-tool-choice \
+    --enable-prefix-caching \
+    --engram-config '{{"cpu_offload":false}}' \
+    --compilation-config '{{"cudagraph_mode":"FULL_AND_PIECEWISE"}}' \
+    --quantization-config '{{"targets":{{"re:.*\\.linear_attn\\.(in_proj_qkvz|out_proj)$":"nvfp4_weight_only","re:.*\\.mlp\\.shared_expert\\.(gate_up_proj|down_proj)$":"nvfp4_weight_only","re:.*\\.self_attn\\.(qkv_proj|o_proj)$":"fp8_per_channel"}}}}' \
+    --speculative-config '{{"method":"dflash","attention_backend":"TRITON_ATTN","model":"RadixArk/Qwen4-35B-A3B-Dflash2","num_speculative_tokens":5,"draft_sample_method":"probabilistic","rejection_sample_method":"block","draft_lm_head_quantization":"fp8","draft_token_map":"/opt/qwen4-spark/qwen4-sharegpt-64k.pt","quantization_config":{{"targets":{{"re:.*\\.mlp\\.(gate_up_proj|down_proj)$":"nvfp4_weight_only","re:.*\\.fc$":"nvfp4_weight_only","re:.*\\.self_attn\\.(qkv_proj|o_proj)$":"nvfp4_weight_only","re:.*\\.kernel_projection$":"nvfp4_weight_only","re:.*candidate_selector\\.hidden_projection$":"nvfp4_weight_only"}}}}}}'

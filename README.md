@@ -1,0 +1,91 @@
+# Qwen4-35B-A3B on one DGX Spark
+
+Fast Qwen4-35B-A3B on a single DGX Spark, built on eugr's community
+[spark-vllm-docker](https://github.com/eugr/spark-vllm-docker). Two parts:
+
+- **A recipe** that runs [RadixArk's NVFP4 checkpoint](https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4)
+  with [DFlash2](https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2) speculative decoding.
+- **A converter** that turns BF16 fine-tunes and abliterations of Qwen4-35B-A3B
+  into the same NVFP4 format, so they run just as fast.
+
+| | |
+|---|---|
+| 1 request | ~120-135 tok/s on average, 90-175 depending on the text |
+| 4 / 8 / 16 requests | ~265 / 390 / 540 tok/s in total |
+| Prompt processing | ~6,100-6,500 tok/s |
+| Tool calling | 92-95/100 (tool-eval-bench hardmode) |
+| Context | 1M tokens, 20/20 needles found; KV cache 4.4M tokens |
+
+## Run the recipe
+
+With spark-vllm-docker cloned and ~95 GB of free disk space:
+
+```bash
+cd ~/spark-vllm-docker
+git clone https://github.com/bjarkebolding/spark-vllm-docker-help
+./run-recipe.sh spark-vllm-docker-help/recipes/qwen4-35b-a3b-nvfp4-fast.yaml --solo --setup
+```
+
+- Keep the folder name; the recipe uses it to find the mod.
+- Later runs: drop `--setup`. Add `-d` to run in the background.
+- API: `http://localhost:8000/v1` (OpenAI-compatible), model
+  `RadixArk/Qwen4-35B-A3B-NVFP4`.
+- Stop: `./launch-cluster.sh --solo stop`
+
+## Bring your own fine-tune
+
+![NVFP4 FORGE converting a fine-tune](docs/nvfp4-forge.png)
+
+```bash
+cd ~/spark-vllm-docker
+./launch-cluster.sh --solo stop        # the build needs the memory
+spark-vllm-docker-help/tools/qwen4-nvfp4-from-bf16.sh <hf-repo-or-folder> --name MyModel
+./run-recipe.sh spark-vllm-docker-help/recipes/local/MyModel.yaml --solo
+```
+
+- **Keeps what didn't change.** Expert layers the fine-tune left alone stay
+  bit-for-bit RadixArk's calibrated weights; only changed layers are
+  re-quantized. Other weights come from the fine-tune; config, tokenizer and
+  code come from RadixArk.
+- **Nothing to install.** It runs inside eugr's image, downloads missing models,
+  and writes a ready-to-run recipe to `recipes/local/`. The model (~44 GB) goes
+  to `~/.cache/huggingface/local/<name>-NVFP4`; the API model name is `<name>`.
+- **About 20 minutes** per build, with a live dashboard.
+- **Fails cleanly.** On an error it says why and what to do, and removes the
+  half-written folder. Every run logs to `logs/` (`logs/latest.log` is the newest).
+- Options: `--check-only` checks the source without writing, `--force`
+  replaces an earlier build, `--plain` prints lines instead of the dashboard.
+
+Tested with [OBLITERATUS/Qwen4-35B-A3B-OBLITERATED](https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED):
+same speed as RadixArk, NLL within ~1-2%, tool calling 87-89/100. The drop is
+safety checks, as expected once refusals are removed.
+
+This is an early build, tested on one model so far. Issues and feedback are welcome.
+
+## What the recipe changes
+
+- **DFlash2 for Qwen4.** A small model drafts 5 tokens per step and Qwen4 checks
+  them. Faster here than Qwen4's built-in MTP.
+- **Smaller reads per step.** FP8 output heads, a 64K-token draft vocabulary, and
+  NVFP4 or FP8 for the large layers the checkpoint leaves in BF16.
+- **GB10 kernel choice.** Triton hyper-connection kernel above 32 tokens (vllm#73348,
+  prompt processing +7%); the unfused path for small batches.
+- **More KV cache.** The PLE table lives in GPU memory instead of pinned host
+  memory: 4.4M tokens of KV cache instead of 3.2M.
+- **Rust frontend.** Faster with many streaming clients. The Anthropic-style
+  `/v1/messages` endpoint needs the Python frontend: set
+  `VLLM_USE_RUST_FRONTEND: "0"` in the recipe if you use it.
+- **No "tk tk tk" output.** On FlashInfer the draft model breaks past 2,112
+  tokens of context; the recipe runs it on Triton attention instead.
+
+The recipe pins eugr's image `nightly-20261210` (vLLM `0.35.0rc1.dev754`). The
+[mod](mods/qwen4-spark-decode) patches vLLM when the container starts and stops
+with an error if vLLM does not match.
+
+## Thanks
+
+eugr for spark-vllm-docker, and RadixArk for the NVFP4 checkpoint and DFlash2.
+
+## License
+
+MIT. The vLLM code in `tests/fixtures/` is Apache-2.0.
