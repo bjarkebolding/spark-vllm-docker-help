@@ -1,0 +1,23 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 6 * * *"
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: eugr/spark-vllm-docker
+          path: spark-vllm-docker
+      - uses: actions/checkout@v4
+        with:
+          path: spark-vllm-docker/spark-vllm-docker-help
+      - name: Mod fixture test
+        run: bash spark-vllm-docker/spark-vllm-docker-help/tests/test_qwen4_spark_decode_mod.sh
+      - name: Recipe dry runs
+        run: bash spark-vllm-docker/spark-vllm-docker-help/tests/test_recipes.sh
