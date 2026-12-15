@@ -32,6 +32,22 @@ git clone https://github.com/bjarkebolding/spark-vllm-docker-help
   `RadixArk/Qwen4-35B-A3B-NVFP4`.
 - Stop: `./launch-cluster.sh --solo stop`
 
+### Lean recipe
+
+`recipes/qwen4-35b-a3b-nvfp4-lean.yaml` runs the same model for one user next to
+other GPU work, such as ComfyUI. It takes ~30 GiB instead of ~93 GiB:
+
+- It reads the n-gram table from the checkpoint on disk (`disk_offload`)
+  instead of holding all ~20 GiB of it in memory.
+- It uses a fixed 4 GiB KV cache (~320K tokens) and 262K context.
+- It serves one request at a time.
+
+| | fast | lean |
+|---|---|---|
+| Memory | ~93 GiB | ~30 GiB |
+| 1 request | ~126 tok/s | ~122 tok/s |
+| Prompt processing | ~6,600 tok/s | ~5,400 tok/s |
+
 ## Bring your own fine-tune
 
 ![NVFP4 FORGE converting a fine-tune](docs/nvfp4-forge.gif)
