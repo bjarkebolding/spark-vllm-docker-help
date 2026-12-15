@@ -172,6 +172,7 @@ class Plain:
         print(f"model:  {out}")
         if recipe:
             print(f"recipe: {recipe}\nrun:    ./run-recipe.sh {recipe_rel} --solo")
+            print(f"lean:   ./run-recipe.sh {recipe_rel[:-5]}-lean.yaml --solo")
         else:
             print("recipe: not written (--no-recipe or output outside the HF cache)")
         if LOG_PATH:
@@ -262,7 +263,9 @@ class Fancy(Plain):
                 t.append("recipe ", style="#5a5a80")
                 t.append(recipe + "\n", style="bold #ffe066")
                 t.append("run    ", style="#5a5a80")
-                t.append(f"./run-recipe.sh {rel} --solo", style="bold #ff2bd6")
+                t.append(f"./run-recipe.sh {rel} --solo\n", style="bold #ff2bd6")
+                t.append("lean   ", style="#5a5a80")
+                t.append(f"./run-recipe.sh {rel[:-5]}-lean.yaml --solo", style="bold #ff2bd6")
                 t.append("\n       (from the spark-vllm-docker folder)", style="#5a5a80")
             else:
                 t.append("recipe ", style="#5a5a80")

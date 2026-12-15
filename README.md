@@ -56,7 +56,8 @@ other GPU work, such as ComfyUI. It takes ~30 GiB instead of ~93 GiB:
 cd ~/spark-vllm-docker
 ./launch-cluster.sh --solo stop        # the build needs the memory
 spark-vllm-docker-help/tools/qwen4-nvfp4-from-bf16.sh <hf-repo-or-folder> --name MyModel
-./run-recipe.sh spark-vllm-docker-help/recipes/local/MyModel.yaml --solo
+./run-recipe.sh spark-vllm-docker-help/recipes/local/MyModel.yaml --solo       # fast
+./run-recipe.sh spark-vllm-docker-help/recipes/local/MyModel-lean.yaml --solo  # lean
 ```
 
 - **Keeps what didn't change.** Expert layers the fine-tune left alone stay
@@ -64,7 +65,7 @@ spark-vllm-docker-help/tools/qwen4-nvfp4-from-bf16.sh <hf-repo-or-folder> --name
   re-quantized. Other weights come from the fine-tune; config, tokenizer and
   code come from RadixArk.
 - **Nothing to install.** It runs inside eugr's image, downloads missing models,
-  and writes a ready-to-run recipe to `recipes/local/`. The model (~44 GB) goes
+  and writes ready-to-run fast and lean recipes to `recipes/local/`. The model (~44 GB) goes
   to `~/.cache/huggingface/local/<name>-NVFP4`; the API model name is `<name>`.
 - **About 20 minutes** per build, with a live dashboard.
 - **Fails cleanly.** On an error it says why and what to do, and removes the

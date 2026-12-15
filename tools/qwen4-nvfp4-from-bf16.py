@@ -16,7 +16,7 @@ except ImportError as e:
 
 RADIX = "RadixArk/Qwen4-35B-A3B-NVFP4"
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MAIN_RECIPE = os.path.join(REPO, "recipes", "qwen4-35b-a3b-nvfp4-fast.yaml")
+RECIPES = {"": "qwen4-35b-a3b-nvfp4-fast", "-lean": "qwen4-35b-a3b-nvfp4-lean"}
 HF_HOME = os.environ.get("HF_HOME") or os.path.expanduser("~/.cache/huggingface")
 CONTAINER_HF = "/root/.cache/huggingface"
 WEIGHTS = ["*.safetensors", "model.safetensors.index.json"]
@@ -145,18 +145,19 @@ def resolve(source):
     return fetch(source, "source", WEIGHTS)
 
 
-def write_recipe(name, out, path):
+def write_recipe(name, out, path, base):
     if not os.path.abspath(out).startswith(os.path.join(HF_HOME, "")):
         return None
     container_path = CONTAINER_HF + "/" + os.path.relpath(out, HF_HOME)
-    text = open(MAIN_RECIPE).read()
+    src = os.path.join(REPO, "recipes", base + ".yaml")
+    text = open(src).read()
     serve = re.search(r"^  vllm serve \S+ \\$", text, re.M)
     if not serve:
-        raise Fail(f"cannot find the `vllm serve` line in {MAIN_RECIPE}")
+        raise Fail(f"cannot find the `vllm serve` line in {src}")
     text = text.replace(serve.group(0), f"  vllm serve {container_path} --served-model-name {name} \\")
-    text = re.sub(r"^name: .*$", f"name: {name} NVFP4 (generated)", text, count=1, flags=re.M)
+    text = re.sub(r"^name: .*$", f"name: {os.path.basename(path)[:-5]} NVFP4 (generated)", text, count=1, flags=re.M)
     text = re.sub(r"^description: .*$", f"description: {name} converted by tools/qwen4-nvfp4-from-bf16.py, "
-                  "same settings as qwen4-35b-a3b-nvfp4-fast", text, count=1, flags=re.M)
+                  f"same settings as {base}", text, count=1, flags=re.M)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as f:
         f.write(text)
@@ -181,7 +182,7 @@ def main():
     ap.add_argument("--radix", help=f"local copy of {RADIX} (default: download or use the cache)")
     ap.add_argument("--check-only", action="store_true", help="check the layout, write nothing")
     ap.add_argument("--force", action="store_true", help="replace an existing output folder")
-    ap.add_argument("--no-recipe", action="store_true", help="do not write recipes/local/<name>.yaml")
+    ap.add_argument("--no-recipe", action="store_true", help="do not write recipes/local/<name>.yaml and <name>-lean.yaml")
     ap.add_argument("--plain", action="store_true", help="log lines instead of the live dashboard")
     ap.add_argument("--debug", action="store_true", help="show Python tracebacks")
     a = ap.parse_args()
@@ -232,7 +233,11 @@ def run(a, name, out, partial):
             if os.path.exists(out):
                 shutil.rmtree(out)
             os.rename(partial, out)
-            recipe = None if a.no_recipe else write_recipe(name, out, os.path.join(REPO, "recipes", "local", f"{name}.yaml"))
+            recipe = None
+            if not a.no_recipe:
+                for suffix, base in RECIPES.items():
+                    path = write_recipe(name, out, os.path.join(REPO, "recipes", "local", f"{name}{suffix}.yaml"), base)
+                    recipe = recipe or path
             repo_name = os.environ.get("FORGE_REPO_NAME") or os.path.basename(REPO)
             ui.done(out, recipe, f"{repo_name}/recipes/local/{name}.yaml" if recipe else None)
         return 0

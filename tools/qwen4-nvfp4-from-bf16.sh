@@ -24,7 +24,7 @@ case "${1:-}" in
     ""|-h|--help)
         echo "usage: $(basename "$0") SOURCE [--name NAME] [--check-only] [--force] [--plain] ..."
         echo "  SOURCE: Hugging Face repo id or a folder with BF16 safetensors"
-        echo "  Writes \$HF_HOME/local/NAME-NVFP4 and recipes/local/NAME.yaml."
+        echo "  Writes \$HF_HOME/local/NAME-NVFP4 and recipes/local/NAME.yaml and NAME-lean.yaml."
         [ -z "${1:-}" ] && exit 2 || exit 0 ;;
 esac
 
