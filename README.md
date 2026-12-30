@@ -99,9 +99,42 @@ The recipe pins eugr's image `nightly-20261210` (vLLM `0.35.0rc1.dev754`). The
 [mod](mods/qwen4-spark-decode) patches vLLM when the container starts and stops
 with an error if vLLM does not match.
 
+## NemoChonk-Nano-95B-A7B
+
+`recipes/nemochonk-nano-95b-a7b-mxfp4.yaml` runs Mistral's official
+[checkpoint](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview) on
+Mistral's [vLLM fork](https://github.com/mistral/Mistral5-NemoChonk-Preview),
+pinned to commit `16916ca8`. `--setup` builds the image from it (~43 GB).
+
+```bash
+./run-recipe.sh spark-vllm-docker-help/recipes/nemochonk-nano-95b-a7b-mxfp4.yaml --solo --setup
+```
+
+| | |
+|---|---|
+| 1 request | ~62 tok/s on average, 50-77 depending on the text |
+| GSM8K (1319, low effort) | 96.7-97.2% (BF16 trunk: 97.1%) |
+| Memory | ~57 GiB weights; KV cache 4.75M tokens at 0.8 |
+| Context | 1M (the model maximum) |
+
+What it changes:
+
+- **Experts on Humming W4A16.** The fork's MXFP4 kernel is SM100/103 only.
+- **NVFP4 trunk and drafter.** The checkpoint stores these as BF16 with MXFP8
+  scales. Online NVFP4 (Marlin) is 1.7x faster than BF16/MXFP8 on GB10.
+- **Cheaper heads.** NVFP4 draft head, FP8 verifier head.
+  `NEMOCHONK_VERIFIER_HEAD: nvfp4` is ~5% faster with slightly more logit drift.
+- **2-token MTP.** Fewer tokens per verify step read fewer experts; faster
+  than 3 or 4 here.
+- **MTP fix** from vllm#75718.
+
+`tools/nemochonk_bench.py`, `nemochonk_gsm8k.py` and `nemochonk_ppl.py` measure
+speed, GSM8K and logprob drift against a running server.
+
 ## Thanks
 
-eugr for spark-vllm-docker, and RadixArk for the NVFP4 checkpoint and DFlash2.
+eugr for spark-vllm-docker, RadixArk for the NVFP4 checkpoint and DFlash2, and
+Mistral for NemoChonk and its vLLM fork.
 
 ## License
 

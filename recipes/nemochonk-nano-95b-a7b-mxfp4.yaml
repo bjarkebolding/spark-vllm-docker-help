@@ -1,0 +1,39 @@
+# Official Mistral checkpoint and fork; experts run on Humming via the nemochonk-gb10 mod.
+# NEMOCHONK_VERIFIER_HEAD: fp8 (default) or nvfp4 (~5% faster, slightly more logit drift).
+recipe_version: "1"
+name: NemoChonk-Nano-95B-A7B MXFP4 (official)
+description: Mistral's MXFP4 checkpoint on Mistral's vLLM fork, Humming MoE, NVFP4 trunk, 2-token MTP
+model: mistralai/NemoChonk-Nano-95B-A7B-Preview
+container: vllm-node-nemochonk
+build_args:
+  - --vllm-repo
+  - https://github.com/mistral/Mistral5-NemoChonk-Preview.git
+  - --vllm-ref
+  - 16916ca8d880553d3fa46e40715654c1b6d2f2c3
+solo_only: true
+mods:
+  - spark-vllm-docker-help/mods/nemochonk-gb10
+defaults:
+  host: "0.0.0.0"
+  port: 8000
+  max_model_len: 1048576
+  gpu_memory_utilization: 0.8
+  tensor_parallel: 1
+env:
+  PYTORCH_CUDA_ALLOC_CONF: expandable_segments:True
+  NEMOCHONK_VERIFIER_HEAD: fp8
+command: |
+  vllm serve mistralai/NemoChonk-Nano-95B-A7B-Preview \
+    --host {host} \
+    --port {port} \
+    --tensor-parallel-size {tensor_parallel} \
+    --gpu-memory-utilization {gpu_memory_utilization} \
+    --max-model-len {max_model_len} \
+    --tokenizer-mode mistral \
+    --config-format mistral \
+    --load-format mistral \
+    --speculative-config '{{"method":"mtp","num_speculative_tokens":2,"draft_lm_head_quantization":"nvfp4"}}' \
+    --reasoning-parser mistral \
+    --tool-call-parser mistral \
+    --enable-auto-tool-choice \
+    --quantization-config '{{"targets": {{"re:language_model\\.model\\.layers\\.[0-9]+\\.(self_attn\\.(wqkv_gate|o_proj|qkv_proj)|mlp\\.(w1|w2|shared_experts\\.(w1|w2)))$": "nvfp4_weight_only", "re:model\\.(layers\\.[0-9]+\\.(self_attn\\.(qkv_proj|o_proj)|mlp\\.shared_experts\\.(w1|w2))|eagle_linear)$": "nvfp4_weight_only"}}}}'
