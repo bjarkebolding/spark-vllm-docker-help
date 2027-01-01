@@ -9,12 +9,12 @@ build, download and run.
 
 | Model | 1 request | 16 requests | Prompt processing | Context |
 |---|---|---|---|---|
-| [NemoChonk-Nano-95B-A7B](#nemochonk-nano-95b-a7b) | ~62 tok/s | ~256 tok/s | ~2,400 tok/s | 1M |
+| [NemoChonk-Nano-95B-A7B](#nemochonk-nano-95b-a7b) | ~66 tok/s | ~250 tok/s | ~2,300 tok/s | 1M |
 | [Qwen4-35B-A3B](#qwen4-35b-a3b) | ~120-135 tok/s | ~540 tok/s | ~6,300 tok/s | 1M |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/throughput-dark.svg">
-  <img alt="Total throughput versus concurrent requests: NemoChonk 58, 132, 182, 256 tok/s and Qwen4 128, 265, 390, 540 tok/s at 1, 4, 8 and 16 requests" src="docs/throughput-light.svg" width="820">
+  <img alt="Total throughput versus concurrent requests: NemoChonk 59, 131, 181, 250 tok/s and Qwen4 128, 265, 390, 540 tok/s at 1, 4, 8 and 16 requests" src="docs/throughput-light.svg" width="820">
 </picture>
 
 ## Quick start
@@ -58,26 +58,27 @@ The weights take ~57 GiB of memory. API model name:
 
 | Metric | Result |
 |---|---|
-| 1 request | ~62 tok/s on average, 50-76 depending on the text |
-| 4 / 8 / 16 requests | ~132 / 182 / 256 tok/s in total |
-| Prompt processing | ~2,400-2,450 tok/s |
-| Tool calling | 93-97/100 (tool-eval-bench hardmode, 3 seeds) |
-| GSM8K (1319, low effort) | 96.7-97.2% (BF16 trunk: 97.1%) |
+| 1 request | ~66 tok/s on average, 53-80 depending on the text |
+| 4 / 8 / 16 requests | ~131 / 181 / 250 tok/s in total |
+| Prompt processing | ~2,300-2,400 tok/s (17K-70K-token prompts) |
+| Tool calling | 94-96/100 (tool-eval-bench hardmode, 3 seeds) |
+| GSM8K (1319, low effort) | 97.0% (BF16 trunk: 97.1%) |
 | Context | 1M tokens, 20/20 needles found |
-| KV cache | 4.75M tokens at `gpu_memory_utilization: 0.8` |
+| KV cache | ~4M tokens at `gpu_memory_utilization: 0.8` |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/nemochonk-steps-dark.svg">
-  <img alt="NemoChonk single-request decode by step: BF16 trunk 28.5, NVFP4 trunk 48.8, NVFP4 drafter 50.0, NVFP4 draft head 55.2, FP8 verifier head 60.3, 2 MTP tokens 62.1 tok/s" src="docs/nemochonk-steps-light.svg" width="820">
+  <img alt="NemoChonk single-request decode by step: BF16 trunk 28.5, NVFP4 trunk 48.8, NVFP4 drafter 50.0, NVFP4 draft head 55.2, FP8 verifier head 60.3, 2 MTP tokens 62.1, NVFP4 verifier head and Humming trunk 65.8 tok/s" src="docs/nemochonk-steps-light.svg" width="820">
 </picture>
 
 ### What the recipe changes
 
 - **Experts on Humming W4A16.** The fork's MXFP4 kernel is SM100/103 only.
 - **NVFP4 trunk and drafter.** The checkpoint stores these as BF16 with MXFP8
-  scales. Online NVFP4 (Marlin) is 1.7x faster than BF16/MXFP8 on GB10.
-- **Cheaper heads.** NVFP4 draft head, FP8 verifier head.
-  `NEMOCHONK_VERIFIER_HEAD: nvfp4` is ~5% faster with slightly more logit drift.
+  scales. Online NVFP4 is 1.7x faster than BF16/MXFP8 on GB10. It runs on
+  Humming rather than Marlin (vllm#70823): prompt processing +4-5%.
+- **Cheaper heads.** NVFP4 draft and verifier heads.
+  `NEMOCHONK_VERIFIER_HEAD: fp8` is ~3% slower with slightly less logit drift.
 - **2-token MTP.** Fewer tokens per verify step read fewer experts; faster
   than 3 or 4 here.
 - **MTP fix** from vllm#75718.
@@ -87,7 +88,7 @@ are accepted per step.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/nemochonk-prompts-dark.svg">
-  <img alt="NemoChonk decode by prompt type: json 76.2, math 68.7, translate 63.8, edit 63.7, code 62.1, prose 61.7, summary 57.9, chat 49.8 tok/s" src="docs/nemochonk-prompts-light.svg" width="820">
+  <img alt="NemoChonk decode by prompt type: json 80.3, math 72.5, edit 68.6, translate 67.1, code 65.8, prose 64.7, summary 61.9, chat 52.9 tok/s" src="docs/nemochonk-prompts-light.svg" width="820">
 </picture>
 
 ### Uncensored variant
@@ -103,9 +104,11 @@ start the [mod](mods/nemochonk-uncensored) downloads
 checkpoint in about a minute, and checks the result against their published
 hashes. The model (59 GB) goes to `~/.cache/huggingface/local`.
 
+Measured side by side on the same settings (FP8 verifier head at the time):
+
 | | Official | Uncensored |
 |---|---|---|
-| 1 request | ~62 tok/s | ~61 tok/s |
+| 1 request | 62.1 tok/s | 61.3 tok/s |
 | GSM8K | 96.7-97.2% | 97.0% |
 | Tool calling | 93-97/100 | 93/100 |
 

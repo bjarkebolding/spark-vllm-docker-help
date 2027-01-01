@@ -154,3 +154,31 @@ src = src.replace(old, "        for path in _local_safetensors(checkpoint)\n")
 path.write_text(src)
 print(f"{prefix} patched fp8_scales.py")
 PY
+
+python3 - "$VLLM_PACKAGE_ROOT/model_executor/kernels/linear/__init__.py" "$PREFIX" <<'PY'
+import sys
+from pathlib import Path
+
+path, prefix = Path(sys.argv[1]), sys.argv[2]
+src = path.read_text()
+old = '''        if compute_capability in (100, 103) and cutedsl_ok:
+            force_kernel = FlashInferCuteDslNvFp4W4A16LinearKernel
+        elif not prefers_humming(compute_capability):
+            force_kernel = MarlinNvFp4LinearKernel'''
+new = '''        humming_ok = (
+            compute_capability in (120, 121)
+            and HummingNvFp4LinearKernel.is_supported(compute_capability)[0]
+            and HummingNvFp4LinearKernel.can_implement(config)[0]
+        )
+        if compute_capability in (100, 103) and cutedsl_ok:
+            force_kernel = FlashInferCuteDslNvFp4W4A16LinearKernel
+        elif humming_ok:
+            force_kernel = HummingNvFp4LinearKernel
+        elif not prefers_humming(compute_capability):
+            force_kernel = MarlinNvFp4LinearKernel'''
+if new not in src:
+    if src.count(old) != 1:
+        sys.exit(f"{prefix} kernels/linear/__init__.py: expected source not found; fork changed?")
+    path.write_text(src.replace(old, new))
+    print(f"{prefix} patched kernels/linear/__init__.py")
+PY

@@ -17,15 +17,16 @@ STEPS = [
     ("+ NVFP4 MTP drafter", 50.0),
     ("+ NVFP4 draft head", 55.2),
     ("+ FP8 verifier head", 60.3),
-    ("+ 2 MTP tokens = recipe", 62.1),
+    ("+ 2 MTP tokens", 62.1),
+    ("+ NVFP4 verifier, Humming trunk = recipe", 65.8),
 ]
 PROMPTS = [  # tok/s, tokens per verify step (final recipe, 1M context, 3 runs)
-    ("json", 76.2, 2.53), ("math", 68.7, 2.30), ("translate", 63.8, 2.12), ("edit", 63.7, 2.17),
-    ("code", 62.1, 2.09), ("prose", 61.7, 2.08), ("summary", 57.9, 1.96), ("chat", 49.8, 1.66),
+    ("json", 80.3, 2.54), ("math", 72.5, 2.31), ("edit", 68.6, 2.22), ("translate", 67.1, 2.13),
+    ("code", 65.8, 2.11), ("prose", 64.7, 2.07), ("summary", 61.9, 1.99), ("chat", 52.9, 1.68),
 ]
 REQUESTS = [1, 4, 8, 16]
 THROUGHPUT = {
-    "NemoChonk-Nano-95B-A7B": [58.5, 131.9, 181.5, 256.2],
+    "NemoChonk-Nano-95B-A7B": [59.2, 131.0, 181.0, 249.6],
     "Qwen4-35B-A3B": [128, 265, 390, 540],
 }
 
@@ -69,7 +70,7 @@ def hbars(t, rows, x0, top, width, vmax, row_h, fmt, extra=None, highlight=None)
 
 
 def steps_chart(t):
-    w, h, x0, top, rh = 820, 390, 330, 96, 38
+    w, h, x0, top, rh = 820, 428, 330, 96, 38
     body = header(t, "NemoChonk decode, one request, step by step",
                   "tok/s on one DGX Spark; each step checked on GSM8K and logprob drift")
     body += hbars(t, STEPS, x0, top, 400, 80, rh, lambda v: f"{v:.1f}", highlight=len(STEPS) - 1)
@@ -81,7 +82,7 @@ def steps_chart(t):
 def prompts_chart(t):
     w, h, x0, top, rh = 820, 450, 130, 96, 36
     body = header(t, "NemoChonk decode by prompt type",
-                  "tok/s for one request, average 62.1; grey: tokens accepted per verify step (2-token MTP)")
+                  "tok/s for one request, average 65.8; grey: tokens accepted per verify step (2-token MTP)")
     body += hbars(t, PROMPTS, x0, top, 520, 100, rh, lambda v: f"{v:.1f}",
                   extra=lambda r: f"{r[2]:.2f}/step")
     body += (f'<text x="{x0 + 260}" y="{top + rh * len(PROMPTS) + 42}" font-size="12" text-anchor="middle" '
@@ -147,7 +148,7 @@ def banner():
         '<text x="48" y="92" font-size="44" font-weight="800" fill="#ffffff">Fast models on one DGX Spark</text>'
         '<text x="48" y="130" font-size="19" fill="#b8c2cc">vLLM recipes and mods for eugr\'s '
         'community spark-vllm-docker</text>'
-        + pill(48, "NemoChonk 95B", "~62 tok/s · 1M context") + pill(296, "Qwen4 35B", "~130 tok/s · 1M context")
+        + pill(48, "NemoChonk 95B", "~66 tok/s · 1M context") + pill(296, "Qwen4 35B", "~130 tok/s · 1M context")
         + pill(544, "Reproducible", "pinned images, one command"))
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" '
             f'font-family="{FONT}" role="img" aria-label="Fast models on one DGX Spark">'

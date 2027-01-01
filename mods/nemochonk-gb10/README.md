@@ -9,3 +9,4 @@ Stops with an error if the source does not match. Safe to run twice.
 - `draft_lm_head_quantization` works with the FP32 lm_head.
 - `NEMOCHONK_VERIFIER_HEAD=fp8|nvfp4`: quantized copy of the target lm_head.
 - Reads FP8 scale names from the local HF cache instead of requiring runai.
+- Weight-only NVFP4 linears use Humming instead of Marlin on SM12x (vllm#70823).

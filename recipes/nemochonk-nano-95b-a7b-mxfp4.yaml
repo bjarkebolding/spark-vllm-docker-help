@@ -1,5 +1,5 @@
 # Official Mistral checkpoint and fork; experts run on Humming via the nemochonk-gb10 mod.
-# NEMOCHONK_VERIFIER_HEAD: fp8 (default) or nvfp4 (~5% faster, slightly more logit drift).
+# NEMOCHONK_VERIFIER_HEAD: nvfp4 (default) or fp8 (~3% slower, slightly less logit drift).
 recipe_version: "1"
 name: NemoChonk-Nano-95B-A7B MXFP4 (official)
 description: Mistral's MXFP4 checkpoint on Mistral's vLLM fork, Humming MoE, NVFP4 trunk, 2-token MTP
@@ -21,7 +21,7 @@ defaults:
   tensor_parallel: 1
 env:
   PYTORCH_CUDA_ALLOC_CONF: expandable_segments:True
-  NEMOCHONK_VERIFIER_HEAD: fp8
+  NEMOCHONK_VERIFIER_HEAD: nvfp4
 command: |
   vllm serve mistralai/NemoChonk-Nano-95B-A7B-Preview \
     --host {host} \
