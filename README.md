@@ -58,6 +58,19 @@ name: `mistralai/NemoChonk-Nano-95B-A7B-Preview`.
   than 3 or 4 here.
 - **MTP fix** from vllm#75718.
 
+### Uncensored variant
+
+```bash
+./run-recipe.sh spark-vllm-docker-help/recipes/nemochonk-nano-95b-a7b-uncensored.yaml --solo --setup
+```
+
+Same setup, serving `NemoChonk-Nano-95B-A7B-Uncensored`. On first start the
+`nemochonk-uncensored` mod downloads OpenUncensored's 1 MB abliteration edit,
+applies it to Mistral's official checkpoint (about a minute, 59 GB written to
+`~/.cache/huggingface/local`), and checks the result against their published
+hashes. Measured: 61.3 tok/s, GSM8K 97.0%, tool calling 93/100 on all three
+seeds.
+
 `tools/nemochonk_bench.py`, `nemochonk_gsm8k.py` and `nemochonk_ppl.py` measure
 speed, GSM8K and logprob drift against a running server.
 
