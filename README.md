@@ -1,51 +1,75 @@
-# Fast models on one DGX Spark
+<p align="center">
+  <img alt="Fast models on one DGX Spark" src="docs/banner.svg" width="100%">
+</p>
 
 Recipes and mods for eugr's community
-[spark-vllm-docker](https://github.com/eugr/spark-vllm-docker) that make
-large models fast on a single DGX Spark.
+[spark-vllm-docker](https://github.com/eugr/spark-vllm-docker) that make big
+models fast on a single DGX Spark. Plain vLLM, pinned versions, one command to
+build, download and run.
 
-| Model | 1 request | 16 requests | Context |
-|---|---|---|---|
-| [NemoChonk-Nano-95B-A7B](#nemochonk-nano-95b-a7b) | ~62 tok/s | ~256 tok/s | 1M |
-| [Qwen4-35B-A3B](#qwen4-35b-a3b) | ~120-135 tok/s | ~540 tok/s | 1M |
+| Model | 1 request | 16 requests | Prompt processing | Context |
+|---|---|---|---|---|
+| [NemoChonk-Nano-95B-A7B](#nemochonk-nano-95b-a7b) | ~62 tok/s | ~256 tok/s | ~2,400 tok/s | 1M |
+| [Qwen4-35B-A3B](#qwen4-35b-a3b) | ~120-135 tok/s | ~540 tok/s | ~6,300 tok/s | 1M |
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/throughput-dark.svg">
+  <img alt="Total throughput versus concurrent requests: NemoChonk 58, 132, 182, 256 tok/s and Qwen4 128, 265, 390, 540 tok/s at 1, 4, 8 and 16 requests" src="docs/throughput-light.svg" width="820">
+</picture>
 
 ## Quick start
 
-With [spark-vllm-docker](https://github.com/eugr/spark-vllm-docker) cloned:
+This repo plugs into eugr's spark-vllm-docker, which builds the image,
+downloads the model and launches the container. Clone it first, then this repo
+inside it:
 
 ```bash
+git clone https://github.com/eugr/spark-vllm-docker ~/spark-vllm-docker
 cd ~/spark-vllm-docker
 git clone https://github.com/bjarkebolding/spark-vllm-docker-help
 
 # NemoChonk-Nano-95B-A7B: builds the image (~43 GB) and downloads the model (~59 GB)
 ./run-recipe.sh spark-vllm-docker-help/recipes/nemochonk-nano-95b-a7b-mxfp4.yaml --solo --setup
-
-# or Qwen4-35B-A3B: pulls eugr's image and downloads the model (~95 GB in total)
-./run-recipe.sh spark-vllm-docker-help/recipes/qwen4-35b-a3b-nvfp4-fast.yaml --solo --setup
 ```
 
-- Keep the folder name; the recipes use it to find their mods.
 - Later runs: drop `--setup`. Add `-d` to run in the background.
 - API: `http://localhost:8000/v1` (OpenAI-compatible).
 - Stop: `./launch-cluster.sh --solo stop`. One model at a time.
+- Keep the folder name `spark-vllm-docker-help`; the recipes use it to find their mods.
+
+Other recipes:
+
+| Recipe | Serves |
+|---|---|
+| `nemochonk-nano-95b-a7b-mxfp4.yaml` | NemoChonk-Nano-95B-A7B, Mistral's official weights |
+| `nemochonk-nano-95b-a7b-uncensored.yaml` | NemoChonk with OpenUncensored's abliteration, built locally |
+| `qwen4-35b-a3b-nvfp4-fast.yaml` | Qwen4-35B-A3B, RadixArk NVFP4 + DFlash2 |
+| `qwen4-35b-a3b-nvfp4-lean.yaml` | Qwen4-35B-A3B in ~30 GiB, one user |
 
 ## NemoChonk-Nano-95B-A7B
 
-`recipes/nemochonk-nano-95b-a7b-mxfp4.yaml` runs Mistral's official
+Mistral's official
 [checkpoint](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview) on
 Mistral's [vLLM fork](https://github.com/mistral/Mistral5-NemoChonk-Preview),
-pinned to commit `16916ca8`. `--setup` builds the image from it (~43 GB) and
-downloads the model (~59 GB); the weights take ~57 GiB of memory. API model
-name: `mistralai/NemoChonk-Nano-95B-A7B-Preview`.
+pinned to commit `16916ca8`. No community requants: a small
+[mod](mods/nemochonk-gb10) patches the fork for GB10 when the container starts.
+The weights take ~57 GiB of memory. API model name:
+`mistralai/NemoChonk-Nano-95B-A7B-Preview`.
 
-| | |
+| Metric | Result |
 |---|---|
 | 1 request | ~62 tok/s on average, 50-76 depending on the text |
 | 4 / 8 / 16 requests | ~132 / 182 / 256 tok/s in total |
 | Prompt processing | ~2,400-2,450 tok/s |
-| Tool calling | 93-97/100 (tool-eval-bench hardmode) |
+| Tool calling | 93-97/100 (tool-eval-bench hardmode, 3 seeds) |
 | GSM8K (1319, low effort) | 96.7-97.2% (BF16 trunk: 97.1%) |
-| Context | 1M tokens, 20/20 needles found; KV cache 4.75M tokens |
+| Context | 1M tokens, 20/20 needles found |
+| KV cache | 4.75M tokens at `gpu_memory_utilization: 0.8` |
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/nemochonk-steps-dark.svg">
+  <img alt="NemoChonk single-request decode by step: BF16 trunk 28.5, NVFP4 trunk 48.8, NVFP4 drafter 50.0, NVFP4 draft head 55.2, FP8 verifier head 60.3, 2 MTP tokens 62.1 tok/s" src="docs/nemochonk-steps-light.svg" width="820">
+</picture>
 
 ### What the recipe changes
 
@@ -58,21 +82,38 @@ name: `mistralai/NemoChonk-Nano-95B-A7B-Preview`.
   than 3 or 4 here.
 - **MTP fix** from vllm#75718.
 
+Speed depends on the text: the more predictable it is, the more drafted tokens
+are accepted per step.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/nemochonk-prompts-dark.svg">
+  <img alt="NemoChonk decode by prompt type: json 76.2, math 68.7, translate 63.8, edit 63.7, code 62.1, prose 61.7, summary 57.9, chat 49.8 tok/s" src="docs/nemochonk-prompts-light.svg" width="820">
+</picture>
+
 ### Uncensored variant
 
 ```bash
 ./run-recipe.sh spark-vllm-docker-help/recipes/nemochonk-nano-95b-a7b-uncensored.yaml --solo --setup
 ```
 
-Same setup, serving `NemoChonk-Nano-95B-A7B-Uncensored`. On first start the
-`nemochonk-uncensored` mod downloads OpenUncensored's 1 MB abliteration edit,
-applies it to Mistral's official checkpoint (about a minute, 59 GB written to
-`~/.cache/huggingface/local`), and checks the result against their published
-hashes. Measured: 61.3 tok/s, GSM8K 97.0%, tool calling 93/100 on all three
-seeds.
+Serves `NemoChonk-Nano-95B-A7B-Uncensored` with the same settings. On first
+start the [mod](mods/nemochonk-uncensored) downloads
+[OpenUncensored's](https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored)
+1 MB abliteration edit (pinned, hash-checked), applies it to Mistral's
+checkpoint in about a minute, and checks the result against their published
+hashes. The model (59 GB) goes to `~/.cache/huggingface/local`.
+
+| | Official | Uncensored |
+|---|---|---|
+| 1 request | ~62 tok/s | ~61 tok/s |
+| GSM8K | 96.7-97.2% | 97.0% |
+| Tool calling | 93-97/100 | 93/100 |
+
+### Measure it yourself
 
 `tools/nemochonk_bench.py`, `nemochonk_gsm8k.py` and `nemochonk_ppl.py` measure
-speed, GSM8K and logprob drift against a running server.
+decode speed with MTP acceptance, GSM8K, and logprob drift against a running
+server. The charts are drawn by `docs/charts.py`.
 
 ## Qwen4-35B-A3B
 
@@ -91,7 +132,7 @@ Two parts:
 | Tool calling | 92-95/100 (tool-eval-bench hardmode) |
 | Context | 1M tokens, 20/20 needles found; KV cache 4.4M tokens |
 
-Run it as in [Quick start](#quick-start); it needs ~95 GB of free disk space.
+Run it as in [Quick start](#quick-start), with `qwen4-35b-a3b-nvfp4-fast.yaml`; it needs ~95 GB of free disk space.
 API model name: `RadixArk/Qwen4-35B-A3B-NVFP4`.
 
 ### Lean recipe
@@ -163,9 +204,11 @@ with an error if vLLM does not match.
 
 ## Thanks
 
-eugr for spark-vllm-docker, RadixArk for the NVFP4 checkpoint and DFlash2, and
-Mistral for NemoChonk and its vLLM fork.
+[eugr](https://github.com/eugr/spark-vllm-docker) for spark-vllm-docker,
+RadixArk for the NVFP4 checkpoint and DFlash2, Mistral for NemoChonk and its
+vLLM fork, and OpenUncensored for the abliteration edit.
 
 ## License
 
-MIT. The vLLM code in `tests/fixtures/` is Apache-2.0.
+MIT. The vLLM code in `tests/fixtures/` is Apache-2.0. Models keep their own
+licenses: NemoChonk uses the Mistral 5 Ecosystem Open-Weight License.
