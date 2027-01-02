@@ -26,7 +26,7 @@ PROMPTS = [  # tok/s, tokens per verify step (final recipe, 1M context, 3 runs)
 ]
 REQUESTS = [1, 4, 8, 16]
 THROUGHPUT = {
-    "NemoChonk-Nano-95B-A7B": [59.2, 131.0, 181.0, 249.6],
+    "NemoChonk-Nano-95B-A7B": [67.3, 127.2, 187.9],  # recipe caps at 8 requests
     "Qwen4-35B-A3B": [128, 265, 390, 540],
 }
 
@@ -113,13 +113,14 @@ def throughput_chart(t):
         for r, v in zip(REQUESTS, vals):
             body += (f'<circle cx="{X(r):.1f}" cy="{Y(v):.1f}" r="5" fill="{color}" stroke="{t["bg"]}" '
                      f'stroke-width="2"/>')
-            body += (f'<text x="{X(r):.1f}" y="{Y(v) - 12:.1f}" font-size="12" text-anchor="middle" '
+            ly = Y(v) + 22 if color == t["s1"] else Y(v) - 12
+            body += (f'<text x="{X(r):.1f}" y="{ly:.1f}" font-size="12" text-anchor="middle" '
                      f'fill="{t["text"]}">{v:.0f}</text>')
-        body += (f'<text x="{X(16) + 14:.1f}" y="{Y(vals[-1]) + 4:.1f}" font-size="13" font-weight="600" '
+        body += (f'<text x="{X(REQUESTS[len(vals) - 1]) + 14:.1f}" y="{Y(vals[-1]) + 4:.1f}" font-size="13" font-weight="600" '
                  f'fill="{t["text"]}">{name.split("-")[0]}</text>'
-                 f'<text x="{X(16) + 14:.1f}" y="{Y(vals[-1]) + 20:.1f}" font-size="11" '
+                 f'<text x="{X(REQUESTS[len(vals) - 1]) + 14:.1f}" y="{Y(vals[-1]) + 20:.1f}" font-size="11" '
                  f'fill="{t["muted"]}">{name.split("-", 1)[1]}</text>')
-        body += (f'<rect x="{X(16) + 4:.1f}" y="{Y(vals[-1]) - 6:.1f}" width="4" height="14" rx="2" '
+        body += (f'<rect x="{X(REQUESTS[len(vals) - 1]) + 4:.1f}" y="{Y(vals[-1]) - 6:.1f}" width="4" height="14" rx="2" '
                  f'fill="{color}"/>')
     return svg(w, h, t, body, "Total throughput versus concurrent requests for NemoChonk and Qwen4")
 

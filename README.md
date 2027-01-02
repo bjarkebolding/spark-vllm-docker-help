@@ -7,14 +7,14 @@ Recipes and mods for eugr's community
 models fast on a single DGX Spark. Plain vLLM, pinned versions, one command to
 build, download and run.
 
-| Model | 1 request | 16 requests | Prompt processing | Context |
+| Model | 1 request | 8 requests | Prompt processing | Context |
 |---|---|---|---|---|
-| [NemoChonk-Nano-95B-A7B](#nemochonk-nano-95b-a7b) | ~66 tok/s | ~250 tok/s | ~2,300 tok/s | 1M |
-| [Qwen4-35B-A3B](#qwen4-35b-a3b) | ~120-135 tok/s | ~540 tok/s | ~6,300 tok/s | 1M |
+| [NemoChonk-Nano-95B-A7B](#nemochonk-nano-95b-a7b) | ~66 tok/s | ~188 tok/s | ~2,900 tok/s | 1M |
+| [Qwen4-35B-A3B](#qwen4-35b-a3b) | ~120-135 tok/s | ~390 tok/s | ~6,300 tok/s | 1M |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/throughput-dark.svg">
-  <img alt="Total throughput versus concurrent requests: NemoChonk 59, 131, 181, 250 tok/s and Qwen4 128, 265, 390, 540 tok/s at 1, 4, 8 and 16 requests" src="docs/throughput-light.svg" width="820">
+  <img alt="Total throughput versus concurrent requests: NemoChonk 67, 127, 188 tok/s at 1, 4 and 8 requests (the recipe's cap) and Qwen4 128, 265, 390, 540 tok/s at 1, 4, 8 and 16 requests" src="docs/throughput-light.svg" width="820">
 </picture>
 
 ## Quick start
@@ -59,12 +59,12 @@ The weights take ~57 GiB of memory. API model name:
 | Metric | Result |
 |---|---|
 | 1 request | ~66 tok/s on average, 53-80 depending on the text |
-| 4 / 8 / 16 requests | ~131 / 181 / 250 tok/s in total |
-| Prompt processing | ~2,300-2,400 tok/s (17K-70K-token prompts) |
-| Tool calling | 94-96/100 (tool-eval-bench hardmode, 3 seeds) |
-| GSM8K (1319, low effort) | 97.0% (BF16 trunk: 97.1%) |
+| 4 / 8 requests | ~127 / 188 tok/s in total (the recipe serves up to 8 at once; more wait in the queue) |
+| Prompt processing | ~2,900-3,000 tok/s (17K-70K-token prompts), ~2,200 at 290K |
+| Tool calling | 94-95/100 (tool-eval-bench hardmode, 3 seeds) |
+| GSM8K (1319, low effort) | 96.8-97.0% (BF16 trunk: 97.1%) |
 | Context | 1M tokens, 20/20 needles found |
-| KV cache | ~4M tokens at `gpu_memory_utilization: 0.8` |
+| KV cache | ~5.5M tokens at `gpu_memory_utilization: 0.8` |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/nemochonk-steps-dark.svg">
@@ -81,6 +81,10 @@ The weights take ~57 GiB of memory. API model name:
   `NEMOCHONK_VERIFIER_HEAD: fp8` is ~3% slower with slightly less logit drift.
 - **2-token MTP.** Fewer tokens per verify step read fewer experts; faster
   than 3 or 4 here.
+- **Sized for up to 8 requests.** `--max-num-seqs 8` shrinks CUDA graphs from
+  ~7 GiB to 0.7 GiB, which goes to the KV cache. 8,192-token prefill chunks
+  (the GB10 default is 2,048) and 1 MTP token instead of 2 at 5-8 requests
+  raise prompt processing by ~25% and 5-request decode by ~60%.
 - **MTP fix** from vllm#75718.
 
 Speed depends on the text: the more predictable it is, the more drafted tokens
@@ -109,7 +113,6 @@ Measured side by side on the same settings:
 | | Official | Uncensored |
 |---|---|---|
 | 1 request | 65.8 tok/s | 64.5 tok/s |
-| 4 / 8 / 16 requests | 131 / 181 / 250 tok/s | 128 / 177 / 244 tok/s |
 | GSM8K | 97.0% | 97.0% |
 | Tool calling | 94-96/100 | 91-92/100 (safety-capped: it no longer refuses) |
 

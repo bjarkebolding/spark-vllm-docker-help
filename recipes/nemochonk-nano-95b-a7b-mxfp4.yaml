@@ -2,7 +2,7 @@
 # NEMOCHONK_VERIFIER_HEAD: nvfp4 (default) or fp8 (~3% slower, slightly less logit drift).
 recipe_version: "1"
 name: NemoChonk-Nano-95B-A7B MXFP4 (official)
-description: Mistral's MXFP4 checkpoint on Mistral's vLLM fork, Humming MoE, NVFP4 trunk, 2-token MTP
+description: Mistral's MXFP4 checkpoint on Mistral's vLLM fork, Humming MoE, NVFP4 trunk, 2-token MTP, up to 8 concurrent requests
 model: mistralai/NemoChonk-Nano-95B-A7B-Preview
 container: vllm-node-nemochonk
 build_args:
@@ -32,8 +32,10 @@ command: |
     --tokenizer-mode mistral \
     --config-format mistral \
     --load-format mistral \
-    --speculative-config '{{"method":"mtp","num_speculative_tokens":2,"draft_lm_head_quantization":"nvfp4"}}' \
+    --speculative-config '{{"method":"mtp","num_speculative_tokens":2,"num_speculative_tokens_per_batch_size":[[1,4,2],[5,8,1]],"draft_lm_head_quantization":"nvfp4"}}' \
     --reasoning-parser mistral \
     --tool-call-parser mistral \
     --enable-auto-tool-choice \
+    --max-num-seqs 8 \
+    --max-num-batched-tokens 8192 \
     --quantization-config '{{"targets": {{"re:language_model\\.model\\.layers\\.[0-9]+\\.(self_attn\\.(wqkv_gate|o_proj|qkv_proj)|mlp\\.(w1|w2|shared_experts\\.(w1|w2)))$": "nvfp4_weight_only", "re:model\\.(layers\\.[0-9]+\\.(self_attn\\.(qkv_proj|o_proj)|mlp\\.shared_experts\\.(w1|w2))|eagle_linear)$": "nvfp4_weight_only"}}}}'
