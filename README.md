@@ -104,13 +104,14 @@ start the [mod](mods/nemochonk-uncensored) downloads
 checkpoint in about a minute, and checks the result against their published
 hashes. The model (59 GB) goes to `~/.cache/huggingface/local`.
 
-Measured side by side on the same settings (FP8 verifier head at the time):
+Measured side by side on the same settings:
 
 | | Official | Uncensored |
 |---|---|---|
-| 1 request | 62.1 tok/s | 61.3 tok/s |
-| GSM8K | 96.7-97.2% | 97.0% |
-| Tool calling | 93-97/100 | 93/100 |
+| 1 request | 65.8 tok/s | 64.5 tok/s |
+| 4 / 8 / 16 requests | 131 / 181 / 250 tok/s | 128 / 177 / 244 tok/s |
+| GSM8K | 97.0% | 97.0% |
+| Tool calling | 94-96/100 | 91-92/100 (safety-capped: it no longer refuses) |
 
 ### Measure it yourself
 
